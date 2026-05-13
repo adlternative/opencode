@@ -535,9 +535,28 @@ export const { use: useSync, provider: SyncProvider } = createSimpleContext({
               const infos: (typeof draft.message)[string] = []
               for (const message of messages.data ?? []) {
                 infos.push(message.info)
-                draft.part[message.info.id] = message.parts
+                // Only overwrite parts if live events haven't already populated
+                // them with a more up-to-date version. Live events arrive via SSE
+                // and can race with this HTTP snapshot: if the snapshot is stale
+                // (e.g. the AI finished before this request returned) we would
+                // lose parts written by message.part.updated events.
+                if (!draft.part[message.info.id]) {
+                  draft.part[message.info.id] = message.parts
+                }
               }
-              draft.message[sessionID] = infos
+              // Merge snapshot messages into the store instead of replacing, so
+              // that live events already written (assistant messages that arrived
+              // via SSE before this HTTP response) are not lost.
+              const existing = draft.message[sessionID]
+              if (!existing || existing.length === 0) {
+                draft.message[sessionID] = infos
+              } else {
+                // Add any snapshot messages that live events haven't inserted yet
+                for (const info of infos) {
+                  const r = Binary.search(existing, info.id, (m) => m.id)
+                  if (!r.found) existing.splice(r.index, 0, info)
+                }
+              }
               draft.session_diff[sessionID] = diff.data ?? []
             }),
           )
