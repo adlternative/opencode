@@ -335,13 +335,20 @@ export const { use: useSync, provider: SyncProvider } = createSimpleContext({
             clearOptimistic(input.directory, input.sessionID, messageID)
           }
           const [store] = globalSync.child(input.directory, { bootstrap: false })
-          const cached = input.mode === "prepend" ? (store.message[input.sessionID] ?? []) : []
-          const message = input.mode === "prepend" ? merge(cached, next.session) : next.session
+          // Always merge with whatever messages are already in the store so that
+          // SSE events (message.updated / message.part.updated) that arrived
+          // while the HTTP request was in-flight are not discarded.  The "prepend"
+          // mode additionally prepends an older page; in all cases we merge
+          // rather than replace.
+          const existing = store.message[input.sessionID] ?? []
+          const message = merge(existing, next.session)
           batch(() => {
             input.setStore("message", input.sessionID, reconcile(message, { key: "id" }))
             for (const p of next.part) {
               const filtered = p.part.filter((x) => !SKIP_PARTS.has(x.type))
-              if (filtered.length) input.setStore("part", p.id, filtered)
+              // Only write parts from the HTTP snapshot if live SSE events
+              // haven't already populated a newer version.
+              if (filtered.length && !store.part[p.id]) input.setStore("part", p.id, filtered)
             }
             setMeta("limit", key, message.length)
             setMeta("cursor", key, next.cursor)
