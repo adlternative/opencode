@@ -40,6 +40,7 @@ import { ConfigPluginV1 } from "@opencode-ai/core/v1/config/plugin"
 import { AccountTest } from "../fake/account"
 import { AuthTest } from "../fake/auth"
 import { NpmTest } from "../fake/npm"
+import { EventTest } from "../fake/event"
 
 /** Infra layer that provides FileSystem, Path, ChildProcessSpawner for test fixtures */
 const infra = CrossSpawnSpawner.defaultLayer.pipe(
@@ -111,6 +112,7 @@ const configLayer = (
     Layer.provide(options.account ?? AccountTest.empty),
     Layer.provideMerge(infra),
     Layer.provide(NpmTest.noop),
+    Layer.provide(EventTest.noop),
     Layer.provide(Layer.succeed(HttpClient.HttpClient, options.client ?? unexpectedHttp)),
     Layer.provideMerge(FSUtil.defaultLayer),
   )
@@ -363,6 +365,28 @@ it.instance(
     expect(config.shell).toBe("bash")
   }),
   { config: { shell: "bash" } },
+)
+
+it.instance(
+  "reload re-reads config from disk without restarting",
+  () =>
+    Effect.gen(function* () {
+      const test = yield* TestInstance
+
+      const before = yield* Config.use.get()
+      expect(before.model).toBe("test/before")
+
+      // Rewrite the project config file on disk after it has been cached.
+      yield* writeConfigEffect(test.directory, schemaConfig({ model: "test/after" }))
+
+      // get() still returns the cached value until a reload happens.
+      expect((yield* Config.use.get()).model).toBe("test/before")
+
+      const reloaded = yield* Config.use.reload()
+      expect(reloaded.model).toBe("test/after")
+      expect((yield* Config.use.get()).model).toBe("test/after")
+    }),
+  { config: { model: "test/before" } },
 )
 
 it.instance("updates config and preserves empty shell sentinel", () =>
@@ -1541,6 +1565,7 @@ test("remote well-known config can use FetchHttpClient layer", async () => {
             Layer.provide(AccountTest.empty),
             Layer.provideMerge(infra),
             Layer.provide(NpmTest.noop),
+            Layer.provide(EventTest.noop),
             Layer.provide(FetchHttpClient.layer),
           ),
           testInstanceStoreLayer,

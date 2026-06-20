@@ -34,7 +34,14 @@ import { ConfigPaths } from "./paths"
 import { ConfigPlugin } from "./plugin"
 import { ConfigVariable } from "./variable"
 import { Npm } from "@opencode-ai/core/npm"
+import { EventV2 } from "@opencode-ai/core/event"
 import { withTransientReadRetry } from "@/util/effect-http-client"
+
+// Emitted after the configuration for an instance has been re-read from disk.
+// Clients (TUI, SDK consumers) can listen for this to refresh derived state.
+export const Event = {
+  Reloaded: EventV2.define({ type: "config.reloaded", schema: { directory: Schema.String } }),
+}
 
 // Custom merge function that concatenates array fields instead of replacing them
 // Keep remeda's deep conditional merge type out of hot config-loading paths; TS profiling showed it dominates here.
@@ -128,6 +135,12 @@ export interface Interface {
   readonly update: (config: Info) => Effect.Effect<void>
   readonly updateGlobal: (config: Info) => Effect.Effect<{ info: Info; changed: boolean }>
   readonly invalidate: () => Effect.Effect<void>
+  /**
+   * Re-read the configuration for the current instance from disk without
+   * restarting the process. Invalidates both the global cache and the merged
+   * per-directory state, then publishes {@link Event.Reloaded}.
+   */
+  readonly reload: () => Effect.Effect<Info>
   readonly directories: () => Effect.Effect<string[]>
   readonly waitForDependencies: () => Effect.Effect<void>
 }
@@ -181,6 +194,7 @@ export const layer = Layer.effect(
     const env = yield* Env.Service
     const npmSvc = yield* Npm.Service
     const http = yield* HttpClient.HttpClient
+    const events = yield* EventV2.Service
 
     const readConfigFile = (filepath: string) => fs.readFileStringSafe(filepath).pipe(Effect.orDie)
 
@@ -633,6 +647,17 @@ export const layer = Layer.effect(
       yield* invalidateGlobal
     })
 
+    const reload = Effect.fn("Config.reload")(function* () {
+      const directory = yield* InstanceState.directory
+      // Drop the global cache and the merged per-directory state so the next
+      // get() recomputes loadInstanceState() from disk.
+      yield* invalidateGlobal
+      yield* InstanceState.invalidate(state)
+      const config = yield* get()
+      yield* events.publish(Event.Reloaded, { directory })
+      return config
+    })
+
     const updateGlobal = Effect.fn("Config.updateGlobal")(function* (config: Info) {
       const file = globalConfigFile()
       const before = (yield* readConfigFile(file)) ?? "{}"
@@ -665,6 +690,7 @@ export const layer = Layer.effect(
       update,
       updateGlobal,
       invalidate,
+      reload,
       directories,
       waitForDependencies,
     })
@@ -678,9 +704,18 @@ export const defaultLayer = layer.pipe(
   Layer.provide(Auth.defaultLayer),
   Layer.provide(Account.defaultLayer),
   Layer.provide(Npm.defaultLayer),
+  Layer.provide(EventV2.defaultLayer),
   Layer.provide(FetchHttpClient.layer),
 )
 
-export const node = LayerNode.make(layer, [FSUtil.node, Auth.node, Account.node, Env.node, Npm.node, httpClient])
+export const node = LayerNode.make(layer, [
+  FSUtil.node,
+  Auth.node,
+  Account.node,
+  Env.node,
+  Npm.node,
+  EventV2.node,
+  httpClient,
+])
 
 export * as Config from "./config"

@@ -161,6 +161,11 @@ const scenarios: Scenario[] = [
     .patch("/config", "config.update.invalid")
     .at((ctx) => ({ path: "/config", headers: ctx.headers(), body: { username: 1 } }))
     .status(400),
+  http.protected
+    .post("/config/reload", "config.reload")
+    .mutating()
+    .at((ctx) => ({ path: "/config/reload", headers: ctx.headers() }))
+    .json(200, object, "status"),
   http.protected.get("/config/providers", "config.providers").json(),
   http.protected.get("/project", "project.list").json(200, array, "status"),
   http.protected.get("/project/current", "project.current").json(

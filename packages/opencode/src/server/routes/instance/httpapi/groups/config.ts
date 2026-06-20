@@ -35,6 +35,16 @@ export const ConfigApi = HttpApi.make("config")
             description: "Update OpenCode configuration settings and preferences.",
           }),
         ),
+        HttpApiEndpoint.post("reload", `${root}/reload`, {
+          query: WorkspaceRoutingQuery,
+          success: described(ConfigV1.Info, "Reloaded config info"),
+        }).annotateMerge(
+          OpenApi.annotations({
+            identifier: "config.reload",
+            summary: "Reload configuration",
+            description: "Re-read the OpenCode configuration from disk without restarting the session.",
+          }),
+        ),
         HttpApiEndpoint.get("providers", `${root}/providers`, {
           query: WorkspaceRoutingQuery,
           success: described(Provider.ConfigProvidersResult, "List of providers"),
