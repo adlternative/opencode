@@ -593,4 +593,22 @@ describe("applyDirectoryEvent", () => {
     expect(pushes).toEqual(["/tmp"])
     expect(lspLoads).toBe(1)
   })
+
+  test("re-bootstraps the directory on config.reloaded", () => {
+    const [store, setStore] = createStore(baseState())
+    const pushes: string[] = []
+
+    applyDirectoryEvent({
+      event: { type: "config.reloaded", properties: { directory: "/tmp" } },
+      store,
+      setStore,
+      push(directory) {
+        pushes.push(directory)
+      },
+      directory: "/tmp",
+      loadLsp() {},
+    })
+
+    expect(pushes).toEqual(["/tmp"])
+  })
 })

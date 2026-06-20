@@ -1039,6 +1039,28 @@ export default function Layout(props: ParentProps) {
         keybind: "mod+comma",
         onSelect: () => openSettings(),
       },
+      {
+        id: "config.reload",
+        title: "Reload config",
+        category: language.t("command.category.settings"),
+        slash: "reload",
+        disabled: !currentProject(),
+        onSelect: async () => {
+          const project = currentProject()
+          if (!project) return
+          try {
+            const client = serverSDK().createClient({ directory: project.worktree, throwOnError: true })
+            await client.config.reload()
+            showToast({ variant: "success", title: "Config reloaded" })
+          } catch (e) {
+            showToast({
+              variant: "error",
+              title: "Reload failed",
+              description: errorMessage(e, language.t("common.requestFailed")),
+            })
+          }
+        },
+      },
       ...(platform.platform === "desktop" && platform.exportDebugLogs
         ? [
             {

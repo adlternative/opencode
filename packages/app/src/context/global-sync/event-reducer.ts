@@ -108,6 +108,10 @@ export function applyDirectoryEvent(input: {
       input.push(input.directory)
       return
     }
+    case "config.reloaded": {
+      input.push(input.directory)
+      return
+    }
     case "session.created": {
       const info = (event.properties as { info: Session }).info
       const result = Binary.search(input.store.session, info.id, (s) => s.id)

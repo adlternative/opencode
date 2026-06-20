@@ -170,6 +170,9 @@ export const {
         case "server.instance.disposed":
           void bootstrap()
           break
+        case "config.reloaded":
+          void bootstrap()
+          break
         case "permission.replied": {
           const requests = store.permission[event.properties.sessionID]
           if (!requests) break

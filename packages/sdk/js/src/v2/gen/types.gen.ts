@@ -9,6 +9,7 @@ export type Event =
   | EventPluginAdded
   | EventIntegrationUpdated
   | EventCatalogUpdated
+  | EventConfigReloaded
   | EventSessionCreated
   | EventSessionUpdated
   | EventSessionDeleted
@@ -756,6 +757,13 @@ export type GlobalEvent = {
         type: "catalog.updated"
         properties: {
           [key: string]: unknown
+        }
+      }
+    | {
+        id: string
+        type: "config.reloaded"
+        properties: {
+          directory: string
         }
       }
     | {
@@ -4252,6 +4260,14 @@ export type EventCatalogUpdated = {
   }
 }
 
+export type EventConfigReloaded = {
+  id: string
+  type: "config.reloaded"
+  properties: {
+    directory: string
+  }
+}
+
 export type EventSessionCreated = {
   id: string
   type: "session.created"
@@ -5519,6 +5535,34 @@ export type ConfigUpdateResponses = {
 }
 
 export type ConfigUpdateResponse = ConfigUpdateResponses[keyof ConfigUpdateResponses]
+
+export type ConfigReloadData = {
+  body?: never
+  path?: never
+  query?: {
+    directory?: string
+    workspace?: string
+  }
+  url: "/config/reload"
+}
+
+export type ConfigReloadErrors = {
+  /**
+   * Bad request
+   */
+  400: BadRequestError
+}
+
+export type ConfigReloadError = ConfigReloadErrors[keyof ConfigReloadErrors]
+
+export type ConfigReloadResponses = {
+  /**
+   * Reloaded config info
+   */
+  200: Config
+}
+
+export type ConfigReloadResponse = ConfigReloadResponses[keyof ConfigReloadResponses]
 
 export type ConfigProvidersData = {
   body?: never

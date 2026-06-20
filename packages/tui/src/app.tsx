@@ -129,6 +129,7 @@ const appBindingCommands = [
   "app.toggle.diffwrap",
   "app.toggle.paste_summary",
   "app.toggle.session_directory_filter",
+  "config.reload",
 ] as const
 
 export type TuiInput = {
@@ -754,6 +755,23 @@ function App(props: { onSnapshot?: () => Promise<string[]>; pluginHost: TuiPlugi
           dialog.replace(() => <DialogStatus />)
         },
         category: "System",
+      },
+      {
+        name: "config.reload",
+        title: "Reload config",
+        slashName: "reload",
+        category: "System",
+        run: async () => {
+          dialog.clear()
+          try {
+            const workspace = project.workspace.current()
+            await sdk.client.config.reload({ workspace }, { throwOnError: true })
+            await sync.bootstrap()
+            toast.show({ message: "Config reloaded", variant: "success" })
+          } catch (err) {
+            toast.error(err)
+          }
+        },
       },
       {
         name: "theme.switch",
